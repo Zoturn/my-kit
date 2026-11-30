@@ -54,7 +54,7 @@ to `~/.my-kit/logs/<project>/<date>.jsonl`. The daily reviewer (next phase) read
 
 1. Pool + init + capture hook (this)
 2. Daily local reviewer: `claude -p` over the day's LLM diffs, writes a digest
-3. Pattern scout: proposes new rules/skills/agents as PRs to this repo
+3. Kit scout: proposes new rules/skills/agents/hooks for the kit (see below)
 
 ## Daily reviewer (Windows)
 
@@ -110,6 +110,17 @@ Run `install-global.ps1` once to link both skills.
 `scripts/index-projects.mjs` writes `~/.my-kit/knowledge/projects.json`: every project under your roots with its stacks,
 dependencies, scripts and last commit, plus usage counts per category (api, orm, testing, ui, ...).
 It is refreshed by the daily review and by `/kit-new`. It contains NDA project names, so it stays local and is never part of this repo.
+
+## Kit scout: suggestions for the kit itself
+
+After each daily review, `scripts/kit-scout.mjs` runs a read-only Claude agent over the last 14 days (`KIT_SCOUT_DAYS`) of digests,
+the docs-check notes, and any rules/skills/agents your projects added locally that the kit does not have. It proposes up to 5 changes to the kit:
+a new rule, skill, agent, hook/script, stack, or an edit to an existing file, saying which form fits and why, with a ready-to-use draft.
+It only proposes when a pattern repeats (2+ places or days), checks the kit so it doesn't repeat what exists, and writes NDA projects abstractly.
+
+- Output: `~/.my-kit/kit-proposals/<date>.md`, shown under "Suggested kit changes" in `latest.html` and counted in the notification. Local only; it never edits the kit.
+- You decide: copy what you want into `pool/` (or ask Claude to apply it) and commit.
+- `KIT_SCOUT=0` turns it off. Run it alone: `node scripts/kit-scout.mjs`.
 
 ## Troubleshooting the daily review
 

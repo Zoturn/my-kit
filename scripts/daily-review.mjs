@@ -8,10 +8,10 @@
 // Env: KIT_PROPOSALS=0 skips the proposals pass.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { CONFIG_PATH, configExists } from '../lib/projects.mjs';
+import { CONFIG_PATH, configExists, scan } from '../lib/projects.mjs';
 
 const root = process.env.KIT_HOME || join(homedir(), '.my-kit');
 const logsDir = process.env.KIT_LOG_DIR || join(root, 'logs');
@@ -92,33 +92,65 @@ const results = [];
 const skipped = [];
 const projects = existsSync(logsDir) ? readdirSync(logsDir) : [];
 
+// Everything below works on repo-relative paths: a logged file outside the repo (for example a scratch file in %TEMP%)
+// would make git fail for the whole command and the day would look empty.
+const slash = (p) => p.replace(/\\/g, '/').replace(/\/+$/, '');
+const toplevel = (cwd) => {
+  const r = git(cwd, ['rev-parse', '--show-toplevel']);
+  return r.status === 0 ? r.stdout.trim() : null;
+};
+const relFiles = (top, files) => {
+  const base = slash(top).toLowerCase() + '/';
+  return files.map(slash).filter((f) => f.toLowerCase().startsWith(base)).map((f) => f.slice(base.length));
+};
+const since = `--since=${day}T00:00:00Z`;
+
+// Targets: projects with edits logged by the hook, plus every other repo under your roots that has commits today
+// (commits made in WebStorm, a terminal or the desktop app are reviewed too).
+const targets = [];
+const seen = new Set();
 for (const project of projects) {
   const logFile = join(logsDir, project, `${day}.jsonl`);
   if (!existsSync(logFile)) continue;
-
   const entries = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).flatMap((l) => {
     try { return [JSON.parse(l)]; } catch { return []; }
   });
-  const files = [...new Set(entries.map((e) => e.file).filter(Boolean))];
+  const logged = [...new Set(entries.map((e) => e.file).filter(Boolean))];
   const cwd = [...entries].reverse().find((e) => e.cwd)?.cwd;
-
-  if (!cwd || !existsSync(cwd) || git(cwd, ['rev-parse', '--is-inside-work-tree']).status !== 0) {
+  const top = cwd && existsSync(cwd) ? toplevel(cwd) : null;
+  if (!top) {
     sections.push(`## ${project}\n\nSkipped: project folder or git repo not found (${cwd ?? 'no cwd logged'}).\n`);
     skipped.push({ project, reason: 'project folder or git repo not found' });
     continue;
   }
+  seen.add(slash(top).toLowerCase());
+  targets.push({ project, cwd: top, logged: relFiles(top, logged) });
+}
+for (const root of config.roots || []) {
+  if (!existsSync(root.path)) continue;
+  for (const dir of scan(root.path).found) {
+    const top = toplevel(dir);
+    if (!top || seen.has(slash(top).toLowerCase())) continue;
+    if (!git(top, ['log', since, '--pretty=format:%h']).stdout.trim()) continue;
+    seen.add(slash(top).toLowerCase());
+    targets.push({ project: basename(top), cwd: top, logged: [] });
+  }
+}
 
+for (const { project, cwd, logged } of targets) {
   const sensitivity = sensitivityOf(cwd);
   const tag = sensitivity === 'nda' ? 'NDA' : 'public';
 
-  const since = `--since=${day}T00:00:00Z`;
-  const uncommitted = git(cwd, ['diff', 'HEAD', '--', ...files]).stdout || '';
-  const committed = git(cwd, ['log', since, '-p', '--no-color', '--', ...files]).stdout || '';
+  // Today's commits (any author, any tool) plus uncommitted changes to tracked files.
+  const committed = git(cwd, ['log', since, '-p', '--no-color']).stdout || '';
+  const uncommitted = git(cwd, ['diff', 'HEAD']).stdout || '';
+  const changed = git(cwd, ['log', since, '--name-only', '--pretty=format:']).stdout.split('\n').filter(Boolean);
+  const files = [...new Set([...changed, ...logged])];
   let diff = `${committed}\n${uncommitted}`.trim();
 
   if (!diff) {
-    sections.push(`## ${project}\n\n${files.length} file(s) edited, but no diff found (already reverted or committed before today).\n`);
-    skipped.push({ project, reason: 'no diff found (reverted or committed earlier)' });
+    sections.push(`## ${project}\n\n${logged.length} file(s) edited by the LLM, but no diff found (already reverted).\n`);
+    skipped.push({ project, reason: 'no diff found (reverted)' });
     continue;
   }
   const truncated = diff.length > MAX_DIFF;
@@ -131,7 +163,7 @@ for (const project of projects) {
   let proposals = '_Skipped (KIT_PROPOSALS=0)._';
   let proposalsRaw = '';
   if (withProposals) {
-    const stat = `${git(cwd, ['log', since, '--stat', '--no-color', '--', ...files]).stdout || ''}\n${git(cwd, ['diff', 'HEAD', '--stat', '--', ...files]).stdout || ''}`.trim();
+    const stat = `${git(cwd, ['log', since, '--stat', '--no-color']).stdout || ''}\n${git(cwd, ['diff', 'HEAD', '--stat']).stdout || ''}`.trim();
     proposalsRaw = ask(cwd, proposalPrompt(files, stat, latestPrevious(project)));
     proposals = proposalsRaw.replace(/^PROPOSALS:.*$/gim, '').trim();
     const pdir = join(proposalsDir, project);
@@ -148,7 +180,7 @@ for (const project of projects) {
   });
 
   sections.push(
-    `## ${project} [${tag}]\n\n${files.length} file(s) edited by the LLM${truncated ? ' (diff truncated for review)' : ''}.\n\n### Review of today's changes\n\n${review}\n\n### Improvement proposals for the project\n\n${proposals}\n`,
+    `## ${project} [${tag}]\n\n${files.length} file(s) changed today (${logged.length} edited by Claude)${truncated ? ' (diff truncated for review)' : ''}.\n\n### Review of today's changes\n\n${review}\n\n### Improvement proposals for the project\n\n${proposals}\n`,
   );
 }
 
@@ -159,5 +191,6 @@ writeFileSync(outFile, digest);
 // Keep the knowledge index (used by /kit-new) fresh.
 spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'index-projects.mjs')], { stdio: 'ignore' });
 writeFileSync(join(outDir, `${day}.json`), JSON.stringify({ day, projects: results, skipped }, null, 2));
+if (process.env.KIT_SCOUT !== '0') spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'kit-scout.mjs'), day], { stdio: 'inherit' });
 spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'summary.mjs'), day], { stdio: 'inherit' });
 console.log(`Digest written: ${outFile}`);
