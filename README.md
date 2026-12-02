@@ -151,8 +151,11 @@ The visual companion page loads a logo from primeradiant.com unless telemetry is
 
 Hooks `PreToolUse` and `PostToolUse` on `Bash` run `pool/common/hooks/docs-check.mjs` for every `git commit` that Claude runs:
 - **Before the commit:** if the commit contains code (not only docs, specs, images, lockfiles), it is blocked once. Claude is told which of
-  `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/`, `openspec/` exist (and the active OpenSpec changes) and must check whether they, or code comments, need updates,
+  `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/`, `openspec/`, `openspec/config.yaml`, `.claude/rules/` exist (and the active OpenSpec changes) and must check whether they, or code comments, need updates,
   stage the updates, then run `docs-ack.mjs "<one line>"` and commit again. The note must be at least 8 characters; it is also logged to `~/.my-kit/logs/<project>/docs-checks.jsonl`.
+- **Rules that drift:** the message asks whether `.claude/rules` and `openspec/config.yaml` still name the libraries, patterns and CI/tooling the code uses
+  (a rule that prescribes something not in `package.json` is fixed, not the code). As a hint it lists package-like names in backticks in `.claude/rules/*.md`
+  that no `package.json` depends on. The project's own skills, agents, hooks, rules, scripts, Node built-ins and JS/TS keywords are skipped; the list can still include plain words.
 - **After the commit:** the note is attached to the commit as a local git note (`git log --show-notes=kit-docs`). Notes are not pushed unless you push `refs/notes/kit-docs`.
 - A note stays valid for 15 minutes. `KIT_DOCS_CHECK=0` turns the check off. The hook never blocks because of its own errors.
 - It is part of the manifest, so `kit-init` adds it to new projects and `kit-init-all --apply` adds it to existing ones. Re-running is safe: a hook that is already there is not added twice.
