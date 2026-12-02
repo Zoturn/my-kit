@@ -4,7 +4,8 @@
 // Signals: recent daily digests (reviews + project proposals), docs-check notes, and rules/skills/agents that your
 // projects added locally but the kit does not have yet.
 // Output (local only): ~/.my-kit/kit-proposals/<date>.md and .json. Never edits the kit.
-// Usage: node scripts/kit-scout.mjs [YYYY-MM-DD]   Env: KIT_SCOUT_DAYS (default 14), KIT_CLAUDE_CMD
+// Usage: node scripts/kit-scout.mjs [YYYY-MM-DD] [--if-due]   Env: KIT_SCOUT_DAYS (default 7), KIT_SCOUT_EVERY_DAYS (default 7), KIT_CLAUDE_CMD
+// --if-due (used by the daily review): run only when the last run is at least KIT_SCOUT_EVERY_DAYS old. Without it, it always runs.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -14,11 +15,20 @@ import { configExists, loadConfig, scan } from '../lib/projects.mjs';
 
 const kit = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = process.env.KIT_HOME || join(homedir(), '.my-kit');
-const day = process.argv[2] || new Date().toISOString().slice(0, 10);
-const days = Number(process.env.KIT_SCOUT_DAYS || 14);
+const day = process.argv.slice(2).find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a)) || new Date().toISOString().slice(0, 10);
+const days = Number(process.env.KIT_SCOUT_DAYS || 7);
 const claudeCmd = process.env.KIT_CLAUDE_CMD || 'claude';
 const outDir = join(root, 'kit-proposals');
 const MAX_DIGESTS = 40000;
+
+if (process.argv.includes('--if-due')) {
+  const every = Number(process.env.KIT_SCOUT_EVERY_DAYS || 7);
+  const last = (existsSync(outDir) ? readdirSync(outDir) : []).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort().pop();
+  if (last && (Date.parse(day) - Date.parse(last.slice(0, 10))) / 864e5 < every) {
+    console.log(`kit-scout: last run ${last.slice(0, 10)}, next in ${Math.ceil(every - (Date.parse(day) - Date.parse(last.slice(0, 10))) / 864e5)} day(s).`);
+    process.exit(0);
+  }
+}
 
 const read = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
 const ls = (d) => (existsSync(d) ? readdirSync(d) : []);

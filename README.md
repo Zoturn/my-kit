@@ -113,7 +113,7 @@ It is refreshed by the daily review and by `/kit-new`. It contains NDA project n
 
 ## Kit scout: suggestions for the kit itself
 
-After each daily review, `scripts/kit-scout.mjs` runs a read-only Claude agent over the last 14 days (`KIT_SCOUT_DAYS`) of digests,
+Once a week (the daily review starts it when the last run is 7+ days old, `KIT_SCOUT_EVERY_DAYS`), `scripts/kit-scout.mjs` runs a read-only Claude agent over the last 7 days (`KIT_SCOUT_DAYS`) of digests,
 the docs-check notes, and any rules/skills/agents your projects added locally that the kit does not have. It proposes up to 5 changes to the kit:
 a new rule, skill, agent, hook/script, stack, or an edit to an existing file, saying which form fits and why, with a ready-to-use draft.
 It only proposes when a pattern repeats (2+ places or days), checks the kit so it doesn't repeat what exists, and writes NDA projects abstractly.

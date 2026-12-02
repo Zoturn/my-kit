@@ -43,8 +43,12 @@ const recentGate = gateLog.filter((c) => c.ts >= cutoff).slice(0, 40);
 const gateRows = recentGate.map((g) => `<tr><td>${esc(g.ts.slice(0, 16).replace('T', ' '))}</td><td>${esc(basename(g.repo || ''))}</td><td class="${g.verdict === 'blocked' ? 'bad' : ''}">${esc(g.verdict)}</td><td>${esc(g.counts ? `high ${g.counts.high}, medium ${g.counts.medium}, low ${g.counts.low}` : g.note || '')}</td></tr>`).join('\n');
 
 const kitDir = join(root, 'kit-proposals');
-const kitText = existsSync(join(kitDir, `${day}.md`)) ? readFileSync(join(kitDir, `${day}.md`), 'utf8') : '';
-const kitCount = readJson(join(kitDir, `${day}.json`))?.count ?? null;
+// The kit scout runs weekly: show its latest result from the last 7 days, not only today's.
+const kitLast = (existsSync(kitDir) ? readdirSync(kitDir) : []).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort().pop();
+const kitDay = kitLast && (Date.parse(day) - Date.parse(kitLast.slice(0, 10))) / 864e5 < 7 ? kitLast.slice(0, 10) : null;
+const kitText = kitDay ? readFileSync(join(kitDir, `${kitDay}.md`), 'utf8') : '';
+const kitCount = kitDay ? readJson(join(kitDir, `${kitDay}.json`))?.count ?? null : null;
+const kitNew = kitDay === day;
 
 const num = (c, k) => (c ? c[k] : '?');
 const tot = (d) => ({
@@ -84,17 +88,17 @@ details{border:1px solid var(--line);border-radius:8px;padding:.4rem .8rem;margi
 <div class="card"><b>${t.medium}</b>medium</div><div class="card"><b>${t.low}</b>low</div><div class="card"><b>${t.proposals}</b>proposals</div>${failed ? `<div class="card"><b class="bad">${failed}</b>failed</div>` : ''}</div>
 ${today.projects.length ? `<h2>Projects</h2><table><tr><th>Project</th><th>Files</th><th>High</th><th>Medium</th><th>Low</th><th>Proposals</th><th>Status</th></tr>${rows}</table>${details}` : '<p class="sub">No LLM edits were logged for this day.</p>'}
 ${skipped ? `<h2>Skipped</h2><ul>${skipped}</ul>` : ''}
-${kitText ? `<h2>Suggested kit changes${kitCount != null ? ` (${kitCount})` : ''}</h2><details ${kitCount ? 'open' : ''}><summary>From the kit scout</summary><pre>${esc(kitText)}</pre></details>` : ''}
+${kitText ? `<h2>Suggested kit changes${kitCount != null ? ` (${kitCount})` : ''}</h2><details ${kitCount ? 'open' : ''}><summary>From the weekly kit scout, ${esc(kitDay)}</summary><pre>${esc(kitText)}</pre></details>` : ''}
 <h2>Last 7 days</h2><table><tr><th>Day</th><th>Projects</th><th>High</th><th>Medium</th><th>Low</th><th>Proposals</th></tr>${trend}</table>
 <h2>Commit reviews by the gate (7 days)</h2>${gateRows ? `<table><tr><th>When (UTC)</th><th>Repo</th><th>Verdict</th><th>Details</th></tr>${gateRows}</table>` : '<p class="sub">None recorded.</p>'}
 <h2>Docs checks on Claude's commits (7 days)</h2>${checks ? `<table><tr><th>When (UTC)</th><th>Repo</th><th>Note</th></tr>${checks}</table>` : '<p class="sub">None recorded.</p>'}
 </body></html>`);
 console.log(`Summary written: ${out}`);
 
-if (today.projects.length || today.skipped?.length || kitCount) {
+if (today.projects.length || today.skipped?.length || (kitNew && kitCount)) {
   const body = failed
     ? `${failed} review(s) failed. ${t.high} high, ${t.medium} medium, ${t.low} low, ${t.proposals} proposals.`
     : `${t.high} high, ${t.medium} medium, ${t.low} low issues, ${t.proposals} proposals.`;
-  const kitNote = kitCount ? ` ${kitCount} kit suggestion(s).` : '';
+  const kitNote = kitNew && kitCount ? ` ${kitCount} kit suggestion(s).` : '';
   notify({ title: `my-kit: ${today.projects.length} project(s) reviewed`, body: body + kitNote, file: out });
 }

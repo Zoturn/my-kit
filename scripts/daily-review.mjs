@@ -191,6 +191,6 @@ writeFileSync(outFile, digest);
 // Keep the knowledge index (used by /kit-new) fresh.
 spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'index-projects.mjs')], { stdio: 'ignore' });
 writeFileSync(join(outDir, `${day}.json`), JSON.stringify({ day, projects: results, skipped }, null, 2));
-if (process.env.KIT_SCOUT !== '0') spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'kit-scout.mjs'), day], { stdio: 'inherit' });
+if (process.env.KIT_SCOUT !== '0') spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'kit-scout.mjs'), day, '--if-due'], { stdio: 'inherit' });
 spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'summary.mjs'), day], { stdio: 'inherit' });
 console.log(`Digest written: ${outFile}`);
