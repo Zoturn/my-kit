@@ -14,7 +14,7 @@ Thanks for helping. Ideas that fit well:
 - **Hooks fail safe.** A hook must never block work because of its own error (fail open) and must be easy to turn off with an env var.
 - **Keep it dependency-free:** plain Node.js (ESM), no npm packages.
 - **No attribution lines** in your commits are required either way; keep messages short and in the imperative ("Add X").
-- Keep the upstream `brainstorming` skill unmodified; project overrides go in `pool/common/rules/brainstorming.md`.
+- Keep changes to the upstream `brainstorming` skill minimal and list them in its `UPSTREAM.md` (marked "my-kit change" in the text); other overrides go in `pool/common/rules/brainstorming.md`.
 - Update `README.md` when behavior changes.
 
 ## Try your change

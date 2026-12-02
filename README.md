@@ -142,7 +142,7 @@ It only proposes when a pattern repeats (2+ places or days), checks the kit so i
 
 ## Brainstorming (from obra/superpowers)
 
-`pool/common/skills/brainstorming` is an unmodified copy of the `brainstorming` skill from https://github.com/obra/superpowers (MIT, see its UPSTREAM.md).
+`pool/common/skills/brainstorming` is a copy of the `brainstorming` skill from https://github.com/obra/superpowers (MIT), with three small marked changes listed in its UPSTREAM.md.
 Every project gets it via `kit-init`, and `install-global.ps1` links it globally. Kit-specific behavior lives in `pool/common/rules/brainstorming.md`:
 no `writing-plans` (OpenSpec replaces it), design docs go to `docs/brainstorm/` and are not committed in NDA projects.
 The visual companion page loads a logo from primeradiant.com unless telemetry is off, so the kit sets `SUPERPOWERS_DISABLE_TELEMETRY=1` in each project's settings.
