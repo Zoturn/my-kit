@@ -187,6 +187,12 @@ Three layers, because the setting alone is not always honored by the model:
 
 `pool/common/rules/model-advice.md` asks Claude to say, in one line and only when it matters, if a cheaper or stronger model fits the task better. If you keep the same rule in your global `~/.claude/CLAUDE.md`, remove one of the two so it is not loaded twice.
 
+## Testing rule
+
+`pool/common/rules/testing.md` sets what a test must prove: one test per branch that picks an outcome, assertions on observable results (not on the arguments passed along),
+data code against a real throwaway database, HTTP through the running server, UI queries by role and accessible name. A skipped suite never counts as passed:
+"dependency unavailable" exits non-zero in CI, and a suite Claude could not run is reported, left unchecked and listed under "Not verified".
+
 ## Precedence of your own skills and agents
 
 If a skill or agent with the same name exists in your global `~/.claude/skills` or `~/.claude/agents`, `kit-init` copies yours and skips the kit's default of that name
