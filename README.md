@@ -199,7 +199,13 @@ data code against a real throwaway database, HTTP through the running server, UI
 merge-blocking checks (Docker builds included) run on pull requests, required env vars are set, server logs survive a failed run, tool versions come from the repo,
 and CI changes are reproduced locally before pushing.
 
-Rules with `paths:` frontmatter like this one are not added to the `CLAUDE.md` import block (an import would load them in every session);
+## Env and secrets rule
+
+`pool/common/rules/env-and-secrets.md` applies while Claude works on env files, `.gitignore`, env/config modules, Compose files and Dockerfiles:
+ignore `.env*` except `.env.example`, one validated env schema that fails fast at boot, explicit variables instead of `NODE_ENV` branches,
+no secrets behind browser-exposed prefixes, and a new variable updates schema, `.env.example`, CI and deploy config together.
+
+Path-scoped rules (`paths:` frontmatter, like these two) are not added to the `CLAUDE.md` import block (an import would load them in every session);
 Claude Code loads them from `.claude/rules/` when a matching file is in play.
 
 ## Precedence of your own skills and agents
