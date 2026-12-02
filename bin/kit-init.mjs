@@ -115,8 +115,16 @@ for (const srcRoot of (extCfg.agentSources ?? []).map(expand).filter(existsSync)
 }
 
 // Import block listing every rule file: CLAUDE.md normally, CLAUDE.local.md in personal mode.
+// Rules with `paths:` frontmatter are left out: an @import loads them always, while Claude Code loads
+// .claude/rules/ itself and applies them only to matching files.
 const rulesDir = join(claudeDir, 'rules');
-const rules = existsSync(rulesDir) ? readdirSync(rulesDir).filter((f) => f.endsWith('.md')).sort() : [];
+const pathScoped = (f) => {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(join(rulesDir, f), 'utf8'));
+  return !!front && /^paths\s*:/m.test(front[1]);
+};
+const rules = existsSync(rulesDir)
+  ? readdirSync(rulesDir).filter((f) => f.endsWith('.md') && !pathScoped(f)).sort()
+  : [];
 const START = '<!-- my-kit:start -->';
 const END = '<!-- my-kit:end -->';
 const block = `${START}\n${rules.map((r) => `@.claude/rules/${r}`).join('\n')}\n${END}`;

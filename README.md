@@ -193,6 +193,15 @@ Three layers, because the setting alone is not always honored by the model:
 data code against a real throwaway database, HTTP through the running server, UI queries by role and accessible name. A skipped suite never counts as passed:
 "dependency unavailable" exits non-zero in CI, and a suite Claude could not run is reported, left unchecked and listed under "Not verified".
 
+## CI rule
+
+`pool/common/rules/ci.md` applies only while Claude works on CI files (GitHub Actions, Jenkinsfiles, `.gitlab-ci.yml`): CI runs the same gate as local "done",
+merge-blocking checks (Docker builds included) run on pull requests, required env vars are set, server logs survive a failed run, tool versions come from the repo,
+and CI changes are reproduced locally before pushing.
+
+Rules with `paths:` frontmatter like this one are not added to the `CLAUDE.md` import block (an import would load them in every session);
+Claude Code loads them from `.claude/rules/` when a matching file is in play.
+
 ## Precedence of your own skills and agents
 
 If a skill or agent with the same name exists in your global `~/.claude/skills` or `~/.claude/agents`, `kit-init` copies yours and skips the kit's default of that name
