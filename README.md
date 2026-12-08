@@ -30,6 +30,10 @@ node bin/kit-init-all.mjs               # dry run: shows what would be set up in
 node bin/kit-init-all.mjs --apply       # applies it
 ```
 
+New projects get their stacks detected from `package.json` (`postgres` only for a `pg`/`postgres` driver or a Prisma
+schema with `provider = "postgresql"`). A project that already has `.claude/kit.json` keeps the stacks listed there, so a
+stack you removed by hand stays removed; newly detected stacks are only reported.
+
 Windows extras: `powershell -ExecutionPolicy Bypass -File <kit>\install-global.ps1` (global `/kit-setup`, `/kit-new`, `spec-gate`)
 and `powershell -ExecutionPolicy Bypass -File <kit>\scripts\install-task.ps1 -Time 19:00` (daily review).
 

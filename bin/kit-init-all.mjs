@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // kit-init-all: set up every project under the roots in ~/.my-kit/projects.json.
-// Finds projects up to 2 levels deep (a folder with package.json), detects stacks from it,
-// and uses --personal mode for every root that is not "public".
+// Finds projects up to 2 levels deep (a folder with package.json), detects stacks for new ones
+// (a project with .claude/kit.json keeps its stacks), and uses --personal mode for every root that is not "public".
 // Dry run by default; pass --apply to write.
 // Usage: node bin/kit-init-all.mjs [--apply]
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -43,10 +43,24 @@ for (const root of config.roots) {
 
   for (const dir of found) {
     const name = relative(root.path, dir);
-    let stacks;
-    try { stacks = detectStacks(dir); } catch { console.log(`  ${name}: unreadable package.json, skipped`); continue; }
-    const done = existsSync(join(dir, '.claude', 'kit.json')) ? ' (already set up, will refresh)' : '';
+    let detected;
+    try { detected = detectStacks(dir); } catch { console.log(`  ${name}: unreadable package.json, skipped`); continue; }
+    // A project already set up keeps the stacks in its kit.json, so a stack removed by hand stays removed.
+    // Newly detected stacks are only reported; add them with kit-init --stacks.
+    const kitJson = join(dir, '.claude', 'kit.json');
+    const setUp = existsSync(kitJson);
+    let kept = null;
+    if (setUp) {
+      try {
+        const s = JSON.parse(readFileSync(kitJson, 'utf8')).stacks;
+        if (Array.isArray(s)) kept = s;
+      } catch { /* unreadable: fall back to detection */ }
+    }
+    const stacks = kept ?? detected;
+    const extra = kept ? detected.filter((s) => !kept.includes(s)) : [];
+    const done = setUp ? ` (already set up, will refresh${kept ? ' with its kit.json stacks' : ''})` : '';
     console.log(`  ${name}: ${stacks.join(', ') || 'common only'}${personal ? ' [personal mode]' : ''}${done}`);
+    if (extra.length) console.log(`    detected but not in kit.json, not applied: ${extra.join(', ')}`);
     if (apply) {
       const r = spawnSync(
         process.execPath,

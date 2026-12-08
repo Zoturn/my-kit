@@ -5,8 +5,10 @@ description: Set up the current project from my-kit (rules, agents, skills, hook
 
 Set up the current project from the my-kit pool at the my-kit folder (`<kit>`: the path stored in `~/.my-kit/kit-root.txt`, written by `install-global.ps1`).
 
-1. Detect the stack from the project (`package.json` dependencies, `prisma/`, `docker-compose.yml`, etc.).
-   Available stacks: look at the folder names in `<kit>\pool\stacks`.
+1. If `.claude/kit.json` exists, start from its `stacks` (a stack missing there may have been removed on purpose).
+   Otherwise detect the stack from the project (`package.json` dependencies, `docker-compose.yml`, etc.).
+   Apply `postgres` only for a `pg`/`postgres` driver or a Prisma `datasource` with `provider = "postgresql"`,
+   not for Prisma or TypeORM alone. Available stacks: look at the folder names in `<kit>\pool\stacks`.
 2. Tell the user, in one line, which stacks you will apply (for example "typescript, react, nextjs, postgres")
    and let them correct it. If the user already named tools or languages, use those instead of detection.
 3. Run: `node "<kit>\bin\kit-init.mjs" "<project dir>" --stacks <comma,separated,stacks>`
