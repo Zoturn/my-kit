@@ -105,39 +105,52 @@ const relFiles = (top, files) => {
 };
 const since = `--since=${day}T00:00:00Z`;
 
-// Targets: projects with edits logged by the hook, plus every other repo under your roots that has commits today
+// Targets: one per git repo, named after the repo root so its proposal history stays in one place.
+// First the repos with edits logged by the hook, then every other repo under your roots that has commits today
 // (commits made in WebStorm, a terminal or the desktop app are reviewed too).
-const targets = [];
-const seen = new Set();
-for (const project of projects) {
-  const logFile = join(logsDir, project, `${day}.jsonl`);
+// The hook names a log folder after the folder Claude was started in, so one repo can have several log folders
+// (sessions started in its subfolders): every entry is grouped by the repo root of its own cwd.
+const targets = new Map(); // lower-cased repo root -> { project, cwd, logged: Set }
+const target = (top) => {
+  const key = slash(top).toLowerCase();
+  if (!targets.has(key)) targets.set(key, { project: basename(top), cwd: top, logged: new Set() });
+  return targets.get(key);
+};
+const topOf = new Map(); // cwd -> repo root or null, so each folder costs one git call
+for (const folder of projects) {
+  const logFile = join(logsDir, folder, `${day}.jsonl`);
   if (!existsSync(logFile)) continue;
   const entries = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).flatMap((l) => {
     try { return [JSON.parse(l)]; } catch { return []; }
   });
-  const logged = [...new Set(entries.map((e) => e.file).filter(Boolean))];
-  const cwd = [...entries].reverse().find((e) => e.cwd)?.cwd;
-  const top = cwd && existsSync(cwd) ? toplevel(cwd) : null;
-  if (!top) {
-    sections.push(`## ${project}\n\nSkipped: project folder or git repo not found (${cwd ?? 'no cwd logged'}).\n`);
-    skipped.push({ project, reason: 'project folder or git repo not found' });
-    continue;
+  const missing = new Set();
+  let resolved = false;
+  for (const { cwd, file } of entries) {
+    if (!cwd) continue;
+    if (!topOf.has(cwd)) topOf.set(cwd, existsSync(cwd) ? toplevel(cwd) : null);
+    const top = topOf.get(cwd);
+    if (!top) { missing.add(cwd); continue; }
+    resolved = true;
+    const t = target(top);
+    if (file) for (const f of relFiles(top, [file])) t.logged.add(f);
   }
-  seen.add(slash(top).toLowerCase());
-  targets.push({ project, cwd: top, logged: relFiles(top, logged) });
+  if (!resolved) {
+    sections.push(`## ${folder}\n\nSkipped: project folder or git repo not found (${[...missing].join(', ') || 'no cwd logged'}).\n`);
+    skipped.push({ project: folder, reason: 'project folder or git repo not found' });
+  }
 }
 for (const root of config.roots || []) {
   if (!existsSync(root.path)) continue;
   for (const dir of scan(root.path).found) {
     const top = toplevel(dir);
-    if (!top || seen.has(slash(top).toLowerCase())) continue;
+    if (!top || targets.has(slash(top).toLowerCase())) continue;
     if (!git(top, ['log', since, '--pretty=format:%h']).stdout.trim()) continue;
-    seen.add(slash(top).toLowerCase());
-    targets.push({ project: basename(top), cwd: top, logged: [] });
+    target(top);
   }
 }
 
-for (const { project, cwd, logged } of targets) {
+for (const { project, cwd, logged: loggedSet } of targets.values()) {
+  const logged = [...loggedSet];
   const sensitivity = sensitivityOf(cwd);
   const tag = sensitivity === 'nda' ? 'NDA' : 'public';
 
