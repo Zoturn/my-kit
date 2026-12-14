@@ -199,6 +199,16 @@ Three layers, because the setting alone is not always honored by the model:
 `pool/common/rules/testing.md` sets what a test must prove: one test per branch that picks an outcome, assertions on observable results (not on the arguments passed along),
 data code against a real throwaway database, HTTP through the running server, UI queries by role and accessible name. A skipped suite never counts as passed:
 "dependency unavailable" exits non-zero in CI, and a suite Claude could not run is reported, left unchecked and listed under "Not verified".
+It also asks for testable code (decisions in pure functions or behind injected dependencies, no mutation of the caller's arguments),
+tests that fail when their production line is deleted, no weakened checks (ignore entries, lowered thresholds, disabled hooks) without
+the developer's approval, and results anyone can rerun from the repo.
+
+## Trust boundaries rule
+
+`pool/common/rules/trust-boundaries.md` covers every input from outside the process (HTTP, sockets, webhooks, queues, files, other services),
+for any stack: strict schemas or allow-lists instead of lenient parsers, ids checked against what the caller owns in server-side state,
+invalid input rejected with a logged reason (never dropped silently), no defaults that double as valid values, and the accept/reject
+decision in a tested pure function.
 
 ## CI rule
 
