@@ -52,7 +52,9 @@ const REVIEW_PROMPT = `You are a strict code reviewer with no memory of how this
 The diff below contains changes made today, mostly by an LLM. Read the project rules in
 CLAUDE.md and .claude/rules/ first. Report only real problems, most severe first:
 bugs, security issues, rule violations, invented APIs or packages, skipped or weak tests,
-unrequested changes, duplicated components. For each: file:line, what is wrong, a concrete fix.
+unrequested changes, duplicated components, weakened checks (new ignore or skip entries, lowered thresholds,
+disabled hooks or checks), tests that would still pass if the production line they cover were deleted.
+For each: file:line, what is wrong, a concrete fix.
 If nothing is wrong, say "No issues found." Do not invent issues. Be brief.
 Finish with one last line exactly in this form (counts of the problems you reported): SEVERITY: high=<n> medium=<n> low=<n>
 
