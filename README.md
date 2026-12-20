@@ -219,6 +219,13 @@ for any stack: strict schemas or allow-lists instead of lenient parsers, ids che
 invalid input rejected with a logged reason (never dropped silently), no defaults that double as valid values, and the accept/reject
 decision in a tested pure function.
 
+## Partial failure rule
+
+`pool/common/rules/partial-failure.md` covers operations with several writes or steps: all-or-nothing (one transaction, outside calls after the commit
+or a written compensation), the risky or irreversible step first or last, old state kept until the new state is valid, check-then-write made atomic
+(a 409 on a unique-constraint conflict, not a 500), replies that say which steps ran, a null answer from another system treated as a failure,
+and a test where a middle step fails. The kit's `code-reviewer` and the daily review also look for these.
+
 ## CI rule
 
 `pool/common/rules/ci.md` applies only while Claude works on CI files (GitHub Actions, Jenkinsfiles, `.gitlab-ci.yml`): CI runs the same gate as local "done",
