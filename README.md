@@ -46,7 +46,9 @@ node bin/kit-init.mjs ~/projects/my-app --stacks typescript,react,nextjs
 
 This writes into the project: `.claude/rules`, `.claude/agents`, `.claude/skills`, `.claude/hooks`,
 `.claude/settings.json` (hooks) and a managed block in `CLAUDE.md` (between the `my-kit` markers).
-Re-running is safe; locally edited files are skipped unless you pass `--force`.
+Re-running is safe and refreshes the project: a file that still holds a version the kit wrote is updated to the current one.
+The kit knows its versions from `.claude/kit.json` (`files`: what it last wrote where), the kit's git history of each pool file,
+and `config/pool-legacy.json` (versions from before the repo). A file edited locally is skipped and listed; `--force` overwrites it.
 
 Stacks available: see `pool/stacks/`. Add one by creating `pool/stacks/<name>/rules/*.md`.
 
@@ -143,7 +145,7 @@ It only proposes when a pattern repeats (2+ places or days), checks the kit so i
 - **Skills and agents in each project:** `kit-init` copies the pool's skills and agents, plus everything listed in `config/skills.json`
   (default: all of `~/.claude/skills` and `~/.claude/agents`, except `kit-setup` and `kit-new`) into the project's `.claude/`.
   Plugin skills live elsewhere: add their folder to `skillSources` in `config/skills.json`.
-  Re-run `kit-init-all --apply` to refresh existing projects (add `--force` in `kit-init` to overwrite locally edited copies).
+  Re-run `kit-init-all --apply` to refresh existing projects; locally edited copies are kept (`--force` in `kit-init` overwrites them).
 
 ## Brainstorming (from obra/superpowers)
 

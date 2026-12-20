@@ -4,9 +4,12 @@
 //   --personal  leave tracked files alone: imports go to CLAUDE.local.md, hooks to .claude/settings.local.json,
 //               and every file the kit adds is listed in .git/info/exclude so git never sees it.
 //   --force     overwrite pool files that were edited locally.
-// Safe to re-run.
+// Safe to re-run. A project file that still holds a version the kit wrote (recorded in .claude/kit.json, or any
+// version of that pool file in the kit's git history) is updated; a file edited locally is skipped and listed.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
-  copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync,
+  copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -39,8 +42,47 @@ const report = { added: [], updated: [], skipped: [] };
 const pooled = []; // files in the project that came from the pool
 
 const IGNORE = new Set(['node_modules', '.git']);
+const KIT = resolve(POOL, '..');
+const kitJsonPath = join(claudeDir, 'kit.json');
+let prevKit = {};
+try { prevKit = existsSync(kitJsonPath) ? JSON.parse(readFileSync(kitJsonPath, 'utf8')) : {}; } catch { /* unreadable: start fresh */ }
+const recorded = prevKit.files ?? {}; // project path -> id of the content the kit last wrote there
 
-// Copy one file into the project: add it, keep it if identical, or skip it when edited locally (unless --force).
+// Git blob id of a file's bytes, and of the same bytes with CRLF turned into LF (a copy may have picked up CRLF).
+const blobId = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+const idsOf = (buf) => [blobId(buf), blobId(Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1'))];
+
+// Every version each pool file ever had: the kit's git history, plus config/pool-legacy.json for versions older than the repo.
+// Without git the history is empty and only the record in kit.json counts.
+function poolHistory() {
+  const hist = new Map();
+  const add = (path, id) => {
+    if (/^0+$/.test(id)) return;
+    if (!hist.has(path)) hist.set(path, new Set());
+    hist.get(path).add(id);
+  };
+  const log = spawnSync('git', ['-C', KIT, 'log', '--format=', '--raw', '--no-abbrev', '--no-renames', '--', 'pool'], { encoding: 'utf8' });
+  for (const l of (log.stdout || '').split('\n')) {
+    const m = /^:\d+ \d+ ([0-9a-f]{40}) ([0-9a-f]{40}) \w+\t(.+)$/.exec(l);
+    if (m) { add(m[3], m[1]); add(m[3], m[2]); }
+  }
+  const legacyPath = join(KIT, 'config', 'pool-legacy.json');
+  const legacy = existsSync(legacyPath) ? JSON.parse(readFileSync(legacyPath, 'utf8')) : {};
+  for (const [path, ids] of Object.entries(legacy)) if (Array.isArray(ids)) for (const id of ids) add(path, id);
+  return hist;
+}
+const history = poolHistory();
+
+// True when the project file holds a version the kit wrote, so updating it loses no local edit.
+function writtenByKit(s, current, rel) {
+  const ids = idsOf(current);
+  // realpath: a global skill may be a link into the pool (install-global.ps1 links pool/common/skills).
+  const known = history.get(posix(relative(KIT, realpathSync(s)))) ?? new Set();
+  return ids.some((id) => id === recorded[posix(rel)] || known.has(id));
+}
+
+// Copy one file into the project: add it, keep it if identical, update it if it holds an older kit version,
+// or skip it when edited locally (unless --force).
 function place(s, d) {
   mkdirSync(dirname(d), { recursive: true });
   const rel = relative(target, d);
@@ -48,9 +90,12 @@ function place(s, d) {
     copyFileSync(s, d);
     report.added.push(rel);
     pooled.push(rel);
-  } else if (readFileSync(s, 'utf8') === readFileSync(d, 'utf8')) {
+    return;
+  }
+  const current = readFileSync(d);
+  if (readFileSync(s).equals(current)) {
     pooled.push(rel);
-  } else if (force) {
+  } else if (force || writtenByKit(s, current, rel)) {
     copyFileSync(s, d);
     report.updated.push(rel);
     pooled.push(rel);
@@ -151,7 +196,10 @@ settings.env ??= {};
 for (const [k, v] of Object.entries(manifest.env ?? {})) if (!(k in settings.env)) settings.env[k] = v;
 mkdirSync(claudeDir, { recursive: true });
 writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
-writeFileSync(join(claudeDir, 'kit.json'), JSON.stringify({ stacks, personal }, null, 2) + '\n');
+// Record what the kit wrote, so the next run can tell an older kit version from a local edit.
+const files = { ...recorded };
+for (const rel of pooled) files[posix(rel)] = blobId(readFileSync(join(target, rel)));
+writeFileSync(kitJsonPath, JSON.stringify({ stacks, personal, files }, null, 2) + '\n');
 
 // Personal mode: keep everything the kit added out of git, without touching the repo's .gitignore.
 function gitInfoDir(dir) {
@@ -203,4 +251,4 @@ if (personal) {
 console.log(`kit-init${personal ? ' (personal)' : ''} → ${target}\nstacks: common${stacks.length ? ', ' + stacks.join(', ') : ''}`);
 for (const [k, v] of Object.entries(report)) if (v.length) console.log(`${k}:\n  ${v.join('\n  ')}`);
 if (excludeNote) console.log(excludeNote);
-if (report.skipped.length) console.log('(skipped files differ from the pool; use --force to overwrite)');
+if (report.skipped.length) console.log('(skipped files were edited locally; use --force to overwrite them)');
