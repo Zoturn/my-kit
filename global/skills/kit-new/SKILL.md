@@ -52,6 +52,7 @@ Run OpenSpec's init in the project (`npx @fission-ai/openspec@latest init`; chec
 Fill `openspec/project.md` from the brainstorm and the chosen stack (purpose, stack, conventions).
 Then create the first change proposal for the first milestone, following the instructions OpenSpec generated, and validate it.
 For an `nda` project ask once whether `openspec/` is committed or kept local; if local, add it to the repo's `.git/info/exclude`.
+Then run step 5's `kit-init` again for the part that holds `openspec/`, with `openspec` added to its stacks (the kit's OpenSpec skills and workflow rule).
 
 ## 7. Project context
 Write what a new session needs: purpose, users, stack and why, structure, commands (dev, build, test, lint), conventions.

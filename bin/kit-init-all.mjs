@@ -33,9 +33,10 @@ for (const root of config.roots) {
   );
   for (const dir of workspaces) {
     const done = existsSync(join(dir, ".claude", "kit.json")) ? " (already set up, will refresh)" : "";
-    console.log(`  ${relative(root.path, dir)} (workspace): common only${personal ? " [personal mode]" : ""}${done}`);
+    const wsStacks = existsSync(join(dir, "openspec")) ? "openspec" : "";
+    console.log(`  ${relative(root.path, dir)} (workspace): ${wsStacks || "common only"}${personal ? " [personal mode]" : ""}${done}`);
     if (apply) {
-      const r = spawnSync(process.execPath, [join(here, "kit-init.mjs"), resolve(dir), "--stacks", "", ...(personal ? ["--personal"] : [])], { encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(here, "kit-init.mjs"), resolve(dir), "--stacks", wsStacks, ...(personal ? ["--personal"] : [])], { encoding: "utf8" });
       if (r.status !== 0) console.log(`    FAILED: ${r.stderr.trim()}`);
       for (const l of (r.stdout || '').split('\n')) if (l.startsWith('WARNING')) console.log(`    ${l}`);
     }
@@ -56,8 +57,10 @@ for (const root of config.roots) {
         if (Array.isArray(s)) kept = s;
       } catch { /* unreadable: fall back to detection */ }
     }
-    const stacks = kept ?? detected;
-    const extra = kept ? detected.filter((s) => !kept.includes(s)) : [];
+    // Exception: an openspec/ folder is a fact, not a guess from dependencies, so `openspec` is always applied.
+    const addOpenspec = kept && detected.includes('openspec') && !kept.includes('openspec');
+    const stacks = addOpenspec ? [...kept, 'openspec'] : kept ?? detected;
+    const extra = kept ? detected.filter((s) => !stacks.includes(s)) : [];
     const done = setUp ? ` (already set up, will refresh${kept ? ' with its kit.json stacks' : ''})` : '';
     console.log(`  ${name}: ${stacks.join(', ') || 'common only'}${personal ? ' [personal mode]' : ''}${done}`);
     if (extra.length) console.log(`    detected but not in kit.json, not applied: ${extra.join(', ')}`);
